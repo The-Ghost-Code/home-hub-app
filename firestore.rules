@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  match /households/{h} {
+   function role() {
+    return get(/databases/$(database)/documents/households/$(h)/members/$(request.auth.uid)).data.role;
+   }
+   match /members/{uid} {
+    allow get: if request.auth != null && request.auth.uid == uid;
+   }
+   match /imports/kitchen {
+    allow create: if request.auth != null && role() == 'parent' && request.resource.data == {'version':1};
+   }
+   match /kitchen/{key} {
+    function str(x,n){return x is string && x.size()>0 && x.size()<=n;}
+    function valid(r,d){
+     return r.keys().hasOnly(['id','kind','rev','data']) && r.rev is int
+      && r.id.matches('[a-zA-Z0-9-]{1,80}') && key==r.kind+'_'+r.id && d is map
+      && ((r.kind=='list' && d.keys().hasOnly(['name','order']) && str(d.name,300) && d.order is int)
+       || (r.kind=='item' && d.keys().hasOnly(['list','name','store','done']) && str(d.list,80) && str(d.name,1000) && str(d.store,300) && d.done is bool)
+       || (r.kind=='recipe' && d.keys().hasOnly(['title','items','steps','serves','time']) && str(d.title,300) && d.items is list && d.steps is string && str(d.serves,300) && str(d.time,300))
+       || (r.kind=='meal' && d.keys().hasOnly(['recipe','slot','day','removed']) && str(d.recipe,80) && d.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && d.slot in ['Breakfast','Lunch','Dinner','Snack','Dessert','Other'] && d.get('removed',false) is bool));
+    }
+    allow read: if request.auth != null && role() in ['parent','display'];
+    allow create: if request.auth != null && role()=='parent' && request.resource.data.rev==1 && valid(request.resource.data,request.resource.data.data);
+    allow update: if request.auth != null && role()=='parent' && request.resource.data.rev==resource.data.rev+1 && valid(request.resource.data,request.resource.data.data);
+   }
+  }
+ }
+}

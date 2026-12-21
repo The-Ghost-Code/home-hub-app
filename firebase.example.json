@@ -1,0 +1,10 @@
+{
+  "household": "replace-with-household-id",
+  "trusted": false,
+  "firebase": {
+    "apiKey": "replace-with-web-api-key",
+    "authDomain": "your-project.firebaseapp.com",
+    "projectId": "your-project",
+    "appId": "replace-with-web-app-id"
+  }
+}
