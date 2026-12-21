@@ -19,3 +19,7 @@ If your current Kitchen or Fitness data lives on GitHub Pages or a different dev
 - [AGENTS.md](AGENTS.md) routes contributors to the project skills.
 
 HomeHub has its own Git repository. To share a live household, configure Firebase and build for an HTTPS origin. The shipped local preview requires only Node to build and serve. Java is used by the optional Firebase emulator suite.
+
+## Family profiles
+
+Open **Family** in HomeHub to create the family, add parents and kids, and update their display names. My Lists uses those profiles on the same Pages origin and browser profile. HomeHub stores the roster under `homehub.family.v1`. Profile IDs are stable across renames. The roster stays in browser storage, and local roles do not grant account access. The cloud build uses its existing access model.

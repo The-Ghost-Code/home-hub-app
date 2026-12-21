@@ -9,6 +9,8 @@ import { connect } from "../shared/session.js";
 import { local } from "./local.js";
 import { linkedKitchen } from "./linked-kitchen.js";
 import { games } from "./games.js";
+import { rosterKey } from "../shared/roster.js";
+import { rosterMarkup, saveRosterForm } from "./roster.js";
 
 const linkedPreview =
   !CONFIG && Boolean(document.querySelector('meta[name="homehub-linked"]'));
@@ -46,6 +48,7 @@ const tabs = [
   ["week", "Meal plan", "calendar-days"],
   ["shopping", "Shopping", "shopping-basket"],
   ["recipes", "Recipes", "book-open"],
+  ...(!CONFIG ? [["family", "Family", "users-round"]] : []),
   ["apps", "Apps", "layout-grid"],
 ];
 const companionApps = [
@@ -99,7 +102,7 @@ let rows = [],
   day = dayKey(),
   activeList,
   recipeFilter = "",
-  route = kitchenCloud ? "shopping" : "today",
+  route = kitchenCloud ? "shopping" : !CONFIG && new URLSearchParams(location.search).get("view") === "family" ? "family" : "today",
   service,
   importRows;
 const byKind = (kind) => rows.filter((row) => row.kind === kind);
@@ -496,7 +499,7 @@ function render() {
         ? '<form class="card settings" data-form="login"><h2>Sign in</h2><label>Email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button></form>'
         : "");
   } else
-    main.innerHTML = { today, week, shopping, recipes, settings, apps }[
+    main.innerHTML = { today, week, shopping, recipes, settings, apps, family: rosterMarkup }[
       route
     ]();
   if (focusAction && !dialog.open)
@@ -666,6 +669,31 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("submit", async (e) => {
+  if (e.target.dataset.form?.startsWith("roster-")) {
+    if (CONFIG || route !== "family") return;
+    e.preventDefault();
+    const form = e.target;
+    const submit = form.querySelector("button[type=submit]");
+    const roleChoice = new FormData(form).get("role");
+    submit.disabled = true;
+    try {
+      await saveRosterForm(form);
+      render();
+      const nextForm = document.querySelector('[data-form="roster-add"]');
+      if (roleChoice && nextForm) nextForm.elements.role.value = roleChoice;
+      if (form.dataset.form === "roster-rename") {
+        [...document.querySelectorAll('[data-form="roster-rename"]')]
+          .find(item => item.dataset.id === form.dataset.id)?.elements.name.focus();
+      } else {
+        nextForm?.elements.name.focus();
+      }
+      announce("Family saved.");
+    } catch (error) {
+      submit.disabled = false;
+      announce(error.message || "Could not save your family.");
+    }
+    return;
+  }
   e.preventDefault();
   const f = new FormData(e.target),
     type = e.target.dataset.form;
@@ -807,6 +835,7 @@ service = CONFIG
     ? linkedKitchen(receive, announce, local)
     : local(receive, announce);
 window.addEventListener("storage", (event) => {
+  if (!CONFIG && route === "family" && (event.key === rosterKey || event.key === null)) render();
   if (linkedPreview && event.key === fitnessKey && route === "today") render();
 });
 navigator.serviceWorker
